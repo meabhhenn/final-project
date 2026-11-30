@@ -1,0 +1,27 @@
+# Drift data — never commit
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+*.csv
+*.log
+exports/
+data/
+debug/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# macOS
+.DS_Store
+
+# Build
+build/
+dist/
+*.app
