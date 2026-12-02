@@ -16,9 +16,9 @@ def database_path(*, test_data: bool = False) -> Path:
     return DATA_DIRECTORY / filename
 
 
-def connect(*, test_data: bool = False) -> sqlite3.Connection:
+def connect(*, test_data: bool = False, path: Path | None = None) -> sqlite3.Connection:
     """Open the selected database and ensure its events table exists."""
-    path = database_path(test_data=test_data)
+    path = path or database_path(test_data=test_data)
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path)
     connection.execute(
@@ -60,11 +60,14 @@ def read_events(
 
 
 def replace_events(
-    events: Iterable[tuple[datetime, bool]], *, test_data: bool = False
+    events: Iterable[tuple[datetime, bool]],
+    *,
+    test_data: bool = False,
+    path: Path | None = None,
 ) -> int:
     """Replace the selected event history; intended for synthetic test data."""
     rows = [(timestamp.isoformat(), int(active)) for timestamp, active in events]
-    with connect(test_data=test_data) as connection:
+    with connect(test_data=test_data, path=path) as connection:
         connection.execute("DELETE FROM events")
         connection.executemany("INSERT INTO events(ts, active) VALUES (?, ?)", rows)
     return len(rows)

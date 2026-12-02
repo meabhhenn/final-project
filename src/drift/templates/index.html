@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Drift</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script defer src="{{ url_for('static', filename='chart.min.js') }}"></script>
+    <script defer>
+      document.addEventListener("DOMContentLoaded", () => {
+        const canvas = document.getElementById("weekly-chart");
+        if (!canvas || !window.Chart || !{{ values|tojson }}.length) return;
+
+        const periods = {
+          id: "periodShading",
+          beforeDatasetsDraw(chart) {
+            const {ctx, chartArea, scales: {x}} = chart;
+            if (!chartArea) return;
+            const bands = [
+              [{{ reference_start }}, {{ reference_end }}, "rgba(80, 155, 220, 0.13)"],
+              [{{ current_start }}, {{ current_end }}, "rgba(125, 190, 225, 0.20)"]
+            ];
+            bands.forEach(([start, end, color]) => {
+              const left = Math.max(chartArea.left, x.getPixelForValue(start) - 12);
+              const right = Math.min(chartArea.right, x.getPixelForValue(end - 1) + 12);
+              if (right <= left) return;
+              ctx.save();
+              ctx.fillStyle = color;
+              ctx.fillRect(left, chartArea.top, right - left, chartArea.bottom - chartArea.top);
+              ctx.restore();
+            });
+          }
+        };
+
+        new Chart(canvas, {
+          type: "line",
+          data: {
+            labels: {{ labels|tojson }},
+            datasets: [{
+              label: "Weekly start time",
+              data: {{ values|tojson }},
+              borderColor: "#1769aa",
+              backgroundColor: "#1769aa",
+              borderWidth: 3,
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              tension: 0.18
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {legend: {display: false}},
+            scales: {
+              x: {
+                grid: {color: "#d5dce2"},
+                ticks: {
+                  maxRotation: 0,
+                  callback(value) {
+                    const label = this.getLabelForValue(value);
+                    return label ? label.slice(5) : "";
+                  }
+                }
+              },
+              y: {
+                grid: {color: "#d5dce2"},
+                title: {display: true, text: "Start time"},
+                ticks: {
+                  stepSize: 60,
+                  callback(value) {
+                    const hour = Math.floor(value / 60);
+                    const minute = value % 60;
+                    return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+                  }
+                }
+              }
+            }
+          },
+          plugins: [periods]
+        });
+      });
+    </script>
+  </head>
+  <body>
+    <main class="window">
+      <header class="title-bar"><span class="title-icon" aria-hidden="true">D</span> Drift</header>
+      <div class="window-content">
+        {% if test_data %}
+          <div class="test-banner" role="status">Test data</div>
+        {% endif %}
+
+        <nav class="data-toggle" aria-label="Choose data">
+          <a class="toggle-button {% if data_mode == 'real' %}selected{% endif %}"
+             href="{{ url_for('index', data='real') }}" {% if data_mode == 'real' %}aria-current="page"{% endif %}>Real data</a>
+          <a class="toggle-button {% if data_mode == 'test' %}selected{% endif %}"
+             href="{{ url_for('index', data='test') }}" {% if data_mode == 'test' %}aria-current="page"{% endif %}>Test data</a>
+        </nav>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, text in messages %}
+              <p class="form-message {{ category }}" role="alert">{{ text }}</p>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+        {% if generated %}
+          <p class="form-message success" role="status">Test data generated.</p>
+        {% endif %}
+
+        <section class="panel digest-panel" aria-labelledby="digest-heading">
+          <h1 id="digest-heading">This week's pattern</h1>
+          <p class="digest-sentence">{{ message }}</p>
+        </section>
+
+        <section class="panel chart-panel" aria-labelledby="chart-heading">
+          <h2 id="chart-heading">Weekly start times</h2>
+          {% if values %}
+            <div class="chart-wrap">
+              <canvas id="weekly-chart" role="img" aria-label="Line chart of weekly start times. The reference and current periods are shaded."></canvas>
+            </div>
+            <p class="chart-key"><span class="key-reference"></span> Reference period
+              <span class="key-current"></span> Current period</p>
+          {% else %}
+            <p class="empty-chart">A chart will appear when activity data is available.</p>
+          {% endif %}
+        </section>
+
+        {% if test_data %}
+          <section class="panel generator-panel" aria-labelledby="generator-heading">
+            <h2 id="generator-heading">Generate test data</h2>
+            <form method="post" action="{{ url_for('generate_test_data') }}">
+              <label>Weeks
+                <input type="number" name="weeks" min="10" value="{{ weeks }}" required>
+              </label>
+              <label>Drift in minutes
+                <input type="number" name="drift" min="0" step="1" value="{{ drift }}" required>
+              </label>
+              <label>Noise in minutes
+                <input type="number" name="noise" min="0" step="1" value="{{ noise }}" required>
+              </label>
+              <button type="submit">Generate</button>
+            </form>
+          </section>
+        {% endif %}
+      </div>
+    </main>
+  </body>
+</html>
