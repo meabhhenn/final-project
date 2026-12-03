@@ -27,3 +27,7 @@ def test_detects_40_minute_synthetic_drift():
 def test_stable_synthetic_weeks_with_noise_have_no_change():
     result = detect_change(synthetic_weekly_values(0, 10))
     assert result is None
+
+
+def test_seven_weeks_with_same_value_have_no_change():
+    assert detect_change([540] * 7) is None
