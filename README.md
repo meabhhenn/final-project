@@ -57,7 +57,7 @@ Requirements: macOS, Python 3.12 or newer.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r docs/requirements.txt
+pip install -r requirements.txt
 pip install pyobjc-framework-Quartz   # needed for the collector only
 ```
 
